@@ -1,0 +1,25 @@
+{
+  "pins": {
+    "capi-janitor-openstack-go": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "azimuth-cloud",
+        "repo": "capi-janitor-openstack-go"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "cda848a713acb795eb77fab9d9149a2637ebcd4c",
+      "url": "https://github.com/azimuth-cloud/capi-janitor-openstack-go/archive/cda848a713acb795eb77fab9d9149a2637ebcd4c.tar.gz",
+      "hash": "sha256-S3t24Ecg/NvF9RESxBMj35mxb2wueZDJ/taVkKh2f/4="
+    },
+    "nixpkgs": {
+      "type": "Channel",
+      "name": "nixos-unstable",
+      "artifact": "nixexprs.tar.xz",
+      "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1142255.39b5f66b5e5b/nixexprs.tar.xz",
+      "hash": "sha256-zsKOzohNknKI3FfrbWAdSFvq2di/VyGUHtca4IMzQO8="
+    }
+  },
+  "version": 8
+}
