@@ -9,9 +9,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "cda848a713acb795eb77fab9d9149a2637ebcd4c",
-      "url": "https://github.com/azimuth-cloud/capi-janitor-openstack-go/archive/cda848a713acb795eb77fab9d9149a2637ebcd4c.tar.gz",
-      "hash": "sha256-S3t24Ecg/NvF9RESxBMj35mxb2wueZDJ/taVkKh2f/4="
+      "revision": "cf25b40c0dca6ad1f68dc9c010d5033c4f8bad7d",
+      "url": "https://github.com/azimuth-cloud/capi-janitor-openstack-go/archive/cf25b40c0dca6ad1f68dc9c010d5033c4f8bad7d.tar.gz",
+      "hash": "sha256-N22HuuYAYrzAz8LLors1pcoi9hht9+59fR5kxI+WOFI="
     },
     "nixpkgs": {
       "type": "Channel",

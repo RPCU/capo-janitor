@@ -43,7 +43,7 @@ let
         "-w"
       ];
       # Run `nix-build nix -A manager` once; it will fail and print the real hash.
-      vendorHash = "sha256-+zgHcA0d0EJ4Y7w5JbU7TySJ6Ce7YyrDMz3xJaVHG84=";
+      vendorHash = "sha256-vHmiuQZ6KzdKn5IIJ6DdviSEkeFvcffeiS7cDC99q1A=";
       postInstall = ''
         mv $out/bin/cmd $out/bin/manager
       '';
