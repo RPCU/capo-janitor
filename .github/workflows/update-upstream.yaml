@@ -15,44 +15,37 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-      - name: Update pins
-        id: pins
+      - uses: actions/checkout@v7
+      - name: Check upstream main
+        id: pin
         run: |
-          nix run nixpkgs#npins -- update
-          if git diff --quiet npins/sources.json; then
+          NEW=$(git ls-remote https://github.com/azimuth-cloud/capi-janitor-openstack-go refs/heads/main | cut -f1)
+          OLD=$(tr -d '[:space:]' < upstream-rev)
+          if [ -z "$NEW" ]; then
+            echo "Could not resolve upstream main." >&2
+            exit 1
+          fi
+          if [ "$NEW" = "$OLD" ]; then
             echo "No upstream changes."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
+            echo "$NEW" > upstream-rev
+            echo "Upstream moved: $OLD -> $NEW"
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "rev=$NEW" >> "$GITHUB_OUTPUT"
           fi
-      - name: Update vendorHash
-        if: steps.pins.outputs.changed == 'true'
-        run: |
-          if out=$(nix-build nix -A manager --no-out-link 2>&1); then
-            echo "vendorHash still valid."
-            exit 0
-          fi
-          NEW=$(echo "$out" | grep -oP 'got:\s+\Ksha256-\S+' | head -1)
-          if [ -z "$NEW" ]; then
-            echo "$out"
-            exit 1
-          fi
-          OLD=$(grep -oP 'vendorHash = "\K[^"]+' nix/default.nix)
-          sed -i "s|$OLD|$NEW|" nix/default.nix
-          nix-build nix -A manager --no-out-link
       - name: Commit and push
-        if: steps.pins.outputs.changed == 'true'
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          REV: ${{ steps.pin.outputs.rev }}
         run: |
-          REV=$(jq -r '.pins["capi-janitor-openstack-go"].revision' npins/sources.json)
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add npins/sources.json nix/default.nix
+          git add upstream-rev
           git commit -m "chore: bump upstream capi-janitor-openstack-go to ${REV}"
           git push
       - name: Trigger build & push
-        if: steps.pins.outputs.changed == 'true'
+        if: steps.pin.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run push.yaml --ref main

@@ -5,46 +5,55 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  IMAGE: zot.rpcu.io/public/capi-janitor-openstack-go
 jobs:
   buildpush:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@v7
+      - name: Read pinned upstream revision
+        id: pin
+        run: echo "rev=$(tr -d '[:space:]' < upstream-rev)" >> "$GITHUB_OUTPUT"
+      - name: Check out upstream at the pinned revision
+        uses: actions/checkout@v7
         with:
-          nix_path: nixpkgs=channel:nixos-unstable
-      - uses: warjiang/setup-skopeo@main
-        with:
-          version: latest
-      - name: Build and push OCI image
+          repository: azimuth-cloud/capi-janitor-openstack-go
+          ref: ${{ steps.pin.outputs.rev }}
+          path: upstream
+          persist-credentials: false
+      - name: Compute Go version and image tags
+        id: meta
         env:
-          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
-          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          UPSTREAM_REV: ${{ steps.pin.outputs.rev }}
         run: |
-          nix-build nix -A image -o oci-link
-          # buildLayeredImage produces a gzipped tar; skopeo's docker-archive
-          # transport needs an uncompressed tar.
-          gzip -dc oci-link > oci.tar
-          IMAGE_FULLNAME=$(tar -xf oci.tar manifest.json -O | jq -r '.[0].RepoTags[0]')
-          skopeo copy --insecure-policy --dest-creds \
-            "$REGISTRY_USER:$REGISTRY_PASSWORD" \
-            docker-archive:oci.tar \
-            docker://"$IMAGE_FULLNAME"
+          # Upstream's Dockerfile takes GO_VERSION as a build arg (see its Makefile).
+          echo "go-version=$(awk '$1 == "go" { print $2; exit }' upstream/go.mod)" >> "$GITHUB_OUTPUT"
 
-          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
-          skopeo copy --insecure-policy --dest-creds \
-            "$REGISTRY_USER:$REGISTRY_PASSWORD" \
-            docker-archive:oci.tar \
-            docker://zot.rpcu.io/public/capi-janitor-openstack-go:"$SHORT_SHA"
-
-          UPSTREAM_REV=$(jq -r '.pins["capi-janitor-openstack-go"].revision' npins/sources.json)
+          TAGS="$IMAGE:latest,$IMAGE:${GITHUB_SHA::7}"
           # Upstream tags pointing at the pinned commit (annotated tags show up as "^{}").
-          TAGS=$(git ls-remote --tags https://github.com/azimuth-cloud/capi-janitor-openstack-go \
+          for TAG in $(git ls-remote --tags https://github.com/azimuth-cloud/capi-janitor-openstack-go \
             | awk -v rev="$UPSTREAM_REV" '$1 == rev { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' \
-            | sort -u)
-          for TAG in $TAGS; do
-            skopeo copy --insecure-policy --dest-creds \
-              "$REGISTRY_USER:$REGISTRY_PASSWORD" \
-              docker-archive:oci.tar \
-              docker://zot.rpcu.io/public/capi-janitor-openstack-go:"$TAG"
+            | sort -u); do
+            TAGS="$TAGS,$IMAGE:$TAG"
           done
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+          echo "Tags: $TAGS"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: zot.rpcu.io
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+      - name: Build and push image (amd64 + arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: upstream
+          platforms: linux/amd64,linux/arm64
+          build-args: GO_VERSION=${{ steps.meta.outputs.go-version }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.pin.outputs.rev }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
